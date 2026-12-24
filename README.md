@@ -1,5 +1,10 @@
 # Git Steroid
 
+**Write the commit message your future self will thank you for.**
+
+> Proof: conventional-commit and branch-name builders plus a .gitignore generator, with the exact command ready to copy.
+> **Try it: open `index.html`, pick a type, copy the finished message.**
+
 ## Problem
 Build conventional commits and branch names, generate .gitignore, keep commands at hand. Developers often paste sensitive input into online tools or juggle cheat sheets.
 
