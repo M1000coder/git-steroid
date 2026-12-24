@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Git Steroid</title><meta name="description" content="Build conventional commits and branch names, generate .gitignore, keep commands at hand.">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0f1220;color:#eef0ff;line-height:1.5}
+header{padding:28px 20px;background:linear-gradient(135deg,#c2410c,#7c2d12);color:#fff}header img{width:64px;height:64px}h1{margin:6px 0;font-size:2rem}
+main{max-width:980px;margin:auto;padding:20px;display:grid;gap:16px}.card{background:#1a1e33;border:1px solid #2c3157;border-radius:14px;padding:16px}
+label{display:block;font-weight:600;margin:10px 0 4px}input,textarea,select{width:100%;padding:10px;border-radius:8px;border:1px solid #444a7a;background:#11142a;color:#fff;font:inherit}
+textarea{min-height:110px;font-family:ui-monospace,monospace}button{background:#c2410c;color:#fff;border:0;padding:10px 16px;border-radius:8px;cursor:pointer;font-weight:700;margin:6px 6px 0 0}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
+pre{white-space:pre-wrap;word-break:break-word;background:#0b0e1d;padding:12px;border-radius:8px;overflow:auto}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:700px){.grid{grid-template-columns:1fr}}
+.add{background:#123d24}.del{background:#4a1620}.warn{color:#ffd166}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #333;padding:6px;text-align:left}
+</style></head><body>
+<header><img src="assets/logo.svg" alt="Git Steroid logo"><h1>Git Steroid</h1><p>Build conventional commits and branch names, generate .gitignore, keep commands at hand.</p><img src="assets/hero.svg" alt="" style="width:100%;max-width:720px;height:auto;border-radius:12px"></header>
+<main><section class="card"><h2>Conventional commit</h2><div class="grid">
+<div><label for="type">Type</label><select id="type" data-save><option>feat</option><option>fix</option><option>docs</option><option>refactor</option><option>perf</option><option>test</option><option>chore</option><option>ci</option><option>build</option></select></div>
+<div><label for="scope">Scope (optional)</label><input id="scope" data-save value="auth"></div></div>
+<label for="subject">Subject</label><input id="subject" data-save value="add password reset flow">
+<label for="body">Body (optional)</label><textarea id="body" data-save></textarea>
+<label for="breaking">Breaking change (optional)</label><input id="breaking" data-save>
+<pre id="commit" aria-live="polite"></pre><pre id="valid"></pre><button id="copyBtn" type="button">Copy commit message</button></section>
+<section class="card"><h2>Branch name</h2><label for="btype">Prefix</label><select id="btype" data-save><option>feature</option><option>fix</option><option>hotfix</option><option>chore</option></select>
+<label for="bdesc">Description</label><input id="bdesc" data-save value="Add password reset!">
+<label for="ticket">Ticket (optional)</label><input id="ticket" data-save value="APP-42">
+<pre id="branch"></pre></section>
+<section class="card"><h2>.gitignore generator</h2><label for="templates">Templates (comma separated: node, python, macos, windows, vscode, env, rust, go)</label>
+<input id="templates" data-save value="node,macos,vscode,env"><pre id="ignore"></pre></section>
+<section class="card"><h2>Command cheat sheet</h2><pre id="cheat"></pre></section>
+<section class="card" aria-label="Save import export"><h2>Save / Import / Export</h2>
+<p>Your work is saved locally in this browser only. Nothing is sent anywhere.</p>
+<button id="exportBtn" type="button">Export JSON</button>
+<label for="importFile">Import JSON</label><input id="importFile" type="file" accept=".json,application/json">
+<button id="sampleBtn" type="button">Load sample</button><button id="clearBtn" type="button">Clear saved</button>
+<p id="status" aria-live="polite"></p></section>
+</main>
+<script>
+// LOGIC START
+
+var GITIGNORE={node:["node_modules/","dist/",".env","*.log","coverage/"],python:["__pycache__/","*.pyc",".venv/",".env","dist/"],macos:[".DS_Store"],windows:["Thumbs.db","Desktop.ini"],vscode:[".vscode/"],env:[".env",".env.local"],rust:["target/"],go:["bin/","*.test"]};
+function slugify(s){ return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,50); }
+function buildCommit(type,scope,subject,body,footer,breaking){ var head=type+(scope?"("+slugify(scope)+")":"")+(breaking?"!":"")+": "+subject.trim();
+ var parts=[head]; if(body&&body.trim()) parts.push(body.trim()); if(breaking) parts.push("BREAKING CHANGE: "+breaking); if(footer&&footer.trim()) parts.push(footer.trim()); return parts.join("\n\n"); }
+function validateCommit(msg){ var first=msg.split("\n")[0]; var issues=[]; if(!/^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9-]+\))?!?: .+/.test(first)) issues.push("Header must be type(scope): subject"); if(first.length>72) issues.push("Header longer than 72 characters"); if(/\.$/.test(first)) issues.push("Subject should not end with a period"); return {valid:issues.length===0,issues:issues,headerLength:first.length}; }
+function branchName(type,desc,ticket){ return type+"/"+(ticket?ticket.toUpperCase()+"-":"")+slugify(desc); }
+function gitignoreFor(templates){ var lines=["# Generated gitignore"],seen={}; (templates||[]).forEach(function(t){ if(GITIGNORE[t]){ lines.push("","# "+t); GITIGNORE[t].forEach(function(l){ if(!seen[l]){seen[l]=1;lines.push(l);} }); } }); return lines.join("\n")+"\n"; }
+var COMMANDS=[{cmd:"git status",use:"See changed files"},{cmd:"git add -p",use:"Stage hunks interactively"},{cmd:"git commit -m \"feat: ...\"",use:"Commit staged changes"},{cmd:"git switch -c feature/name",use:"Create and switch branch"},{cmd:"git pull --rebase",use:"Update branch, linear history"},{cmd:"git log --oneline --graph --all",use:"Visual history"},{cmd:"git stash push -m wip",use:"Shelve work in progress"},{cmd:"git diff --staged",use:"Review what will be committed"}];
+
+if(typeof module!=="undefined") module.exports={buildCommit,validateCommit,branchName,gitignoreFor,slugify,COMMANDS,GITIGNORE};
+// LOGIC END
+</script>
+<script>
+const $=id=>document.getElementById(id); const KEY="git-steroid-v1";
+function fields(){return [...document.querySelectorAll("[data-save]")];}
+function save(){const o={};fields().forEach(e=>o[e.id]=e.type==="checkbox"?e.checked:e.value);localStorage.setItem(KEY,JSON.stringify(o));}
+function load(o){fields().forEach(e=>{if(o&&e.id in o){if(e.type==="checkbox")e.checked=o[e.id];else e.value=o[e.id];}}); if(window.run)run();}
+try{load(JSON.parse(localStorage.getItem(KEY)||"null"));}catch(e){}
+document.addEventListener("input",()=>{save(); if(window.run)run();});
+$("exportBtn").onclick=()=>{const o={};fields().forEach(e=>o[e.id]=e.type==="checkbox"?e.checked:e.value);const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,2)],{type:"application/json"}));a.download="git-steroid.json";a.click();};
+$("importFile").onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{load(JSON.parse(t));save();$("status").textContent="Imported.";}).catch(()=>$("status").textContent="Import failed: invalid JSON.");};
+$("clearBtn").onclick=()=>{localStorage.removeItem(KEY);$("status").textContent="Saved data cleared.";};
+window.run=()=>{const msg=buildCommit($("type").value,$("scope").value,$("subject").value,$("body").value,"",$("breaking").value);
+$("commit").textContent=msg;const v=validateCommit(msg);
+$("valid").textContent=(v.valid?"Valid header":"Issues: "+v.issues.join("; "))+" ("+v.headerLength+"/72 chars)";
+$("branch").textContent=branchName($("btype").value,$("bdesc").value,$("ticket").value);
+$("ignore").textContent=gitignoreFor($("templates").value.split(",").map(s=>s.trim().toLowerCase()).filter(Boolean));
+$("cheat").textContent=COMMANDS.map(c=>c.cmd+"\n  "+c.use).join("\n");};
+$("copyBtn").onclick=()=>navigator.clipboard&&navigator.clipboard.writeText($("commit").textContent);
+$("sampleBtn").onclick=()=>{load({type:"fix",scope:"api",subject:"handle empty response",btype:"fix",bdesc:"Handle empty API response",ticket:"",templates:"python,env,vscode"});save();};
+if(window.run)run();
+</script></body></html>
